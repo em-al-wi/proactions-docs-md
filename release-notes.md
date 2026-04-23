@@ -8,16 +8,26 @@ All notable changes to ProActions are documented in this file.
 
 ## Recent Highlights
 
-### What's New in 1.2.0 (upcoming)
+### What's New in 1.2.0 (April, 2026)
 
 - 📊 **Flow Monitor** - Real-time visualization and control of running workflows
 - ⏱️ **Progress Tracking** - Percentage, step-based, and indeterminate progress indicators
 - 🛑 **Cancellation Support** - Stop long-running flows with confirmation dialogs
 - 💬 **Interactive Feedback** - Prompts and actions within the monitor
-- 🔄 **Streaming Content** - Real-time LLM response display
-- 🎨 **Smart Auto-Hide** - Intelligent visibility based on execution state
+- 🔄 **Streaming Content** - Real-time LLM response display as it arrives
+- 🎨 **Adaptive Display** - Compact pill for background work, full panel when attention is needed
 - 📄 **Document Lifecycle Steps** - New `SAVE_DOCUMENT` and `CLOSE_DOCUMENT` steps with cross-platform support in Swing and Prime
 - ⚡ **Event-Driven Actions** - New internal event system with action subscriptions and `EMIT_EVENT` / `DISPATCH_EVENT` for trigger-based automation
+- 🤖 **Agent Skills** - Load reusable skill instructions from the server into AI completion steps
+- 🛠️ **Built-in AI Tools** - Ready-made tools for document access, user interaction, and metadata; no custom function definitions required
+- 🔌 **MCP Integration** - Call MCP server tools directly from flows with `HUB_MCP_TOOLS` and `HUB_MCP_INVOKE` steps
+- 🏗️ **Block Drop Integration** - Trigger actions automatically when blocks are dropped in the Swing editor (`onBlockDrop`)
+- 🧩 **New Control & Utility Steps** - `PLATFORM`, `GET_ZONES`, `GET_PURE_TEXT`, `TAG_PURE_TEXT`, `CLEAR_TAGS`
+- ⚙️ **Section-Level Configuration** - Override `monitor` and other settings at section level
+- 📡 **Monitor Interaction Steps** - Eight new `MONITOR_*` steps for interactive prompts and structured data display in the Flow Monitor
+- 🗂️ **Reusable Blocks** - Define constants, variables, flows, and scripts in `BLOCKS` and share them across sections/actions with scoped namespaces
+- 🔗 **CALL_FLOW / Scoped References** - New `CALL_FLOW` step alias and `ref` option to call flows defined in `BLOCKS` by dot-path
+- 🔧 **Custom Template Filters** - Built-in Nunjucks filters for array/object traversal: `pluck`, `find`, `getAttr`, `compact`, `flatten`, `sum`
 
 ### What's New in 1.1.0 (latest)
 
@@ -32,6 +42,10 @@ All notable changes to ProActions are documented in this file.
 ### Major Features Since 1.0.0
 
 - **Flow Monitor** (1.2.0) - Real-time workflow visualization and control
+- **Agent Skills** (1.2.0) - Reusable AI instruction sets loaded from the server
+- **Built-in AI Tools** (1.2.0) - Ready-made tools for AI function calling
+- **MCP Integration** (1.2.0) - Call MCP tools directly from flows or expose to AI
+- **Block Drop Integration** (1.2.0) - Trigger flows on drag-and-drop in Swing editor
 - **Interactive Diff** (1.1.0) - Granular change review and selection
 - **Swing Integration** (1.1.0) - Native inline toolbar and action integration
 - **Schema Support** (1.0.11) - Auto-completion and validation for YAML configs
@@ -45,7 +59,7 @@ All notable changes to ProActions are documented in this file.
 
 ## Version History
 
-- [1.2.0 - February, 2026](#120---february-2026) - Flow Monitor, Progress Tracking, Interactive Feedback
+- [1.2.0 - April 23, 2026](#120---april-23-2026) - Flow Monitor, Agent Skills, Built-in AI Tools, MCP Integration, Block Drop
 - [1.1.0 - October 24, 2025](#110---october-24-2025) - Interactive Diff, Swing Integration, Enhanced Workflows
 - [1.0.12 - February 7, 2025](#1012---february-7-2025) - Slash Menu, ElevenLabs, Prime 8
 - [1.0.11 - April 28, 2025](#1011---april-28-2025) - Schema Support, YouTube Integration
@@ -62,7 +76,7 @@ All notable changes to ProActions are documented in this file.
 
 ## Detailed Release Notes
 
-### 1.2.0 - February 2026
+### 1.2.0 - April 23, 2026
 
 **📊 Flow Monitor**
 
@@ -76,14 +90,16 @@ A comprehensive monitoring system that provides real-time visualization and cont
 - **Cancellation Support**: Users can cancel long-running flows with optional confirmation dialogs
 - **Interactive Feedback**: Display prompts, confirmations, and actions directly in the monitor
 - **Streaming Content**: Real-time display of LLM streaming responses as they arrive
-- **Smart Auto-Hide**: Intelligent hiding based on execution state:
-  - Never hides on errors (user must acknowledge)
-  - Never hides with pending interactive prompts
-  - Never hides during streaming
-  - Respects user hover and manual close intent
+- **Adaptive Display**: Starts as a compact pill, expands to a full panel when user attention is needed:
+  - Auto-expands for interactive feedback (prompts, confirmations, choices)
+  - Stays as pill for transient status/debug messages
+  - Completed flows fade after a configurable delay
+  - Errors and summary content keep the pill visible until dismissed
 - **Customization**: Full control over position, theme, visibility, and behavior
 - **Permissions**: User/group/team-based access control
 - **Multi-App Support**: Works seamlessly in both Swing and Prime applications
+- **Keyboard Shortcuts**: Navigate flows and dismiss the monitor without leaving the keyboard
+- **Auto-Scroll**: Automatically scrolls to the bottom of the monitor log as new messages arrive, with a dedicated scroll-to-bottom button
 
 **Configuration:**
 
@@ -94,9 +110,8 @@ AI_KIT:
   MONITOR:
     enabled: true # Enable monitor globally
     position: bottom-right # Position on screen
-    theme: dark # Visual theme (dark/light)
-    autoHide: true # Auto-hide when flows complete
-    autoHideDelay: 3000 # Delay before hiding (ms)
+    theme: auto # Visual theme (dark/light/auto)
+    completionFadeDelay: 3000 # ms before done-pill fades
     maxVisible: 5 # Max concurrent executions shown
     apps: # Which apps to show monitor in
       - all # Options: swing, prime, all
@@ -121,6 +136,21 @@ Action-level override:
       instruction: 'Generate comprehensive report...'
 ```
 
+Section-level override:
+
+```yaml
+AI_KIT:
+  SECTIONS:
+    - section: 'My Section'
+      monitor:
+        enabled: false # Disable monitor for all actions in this section
+      actions:
+        - title: 'Quick Action'
+          flow:
+            - step: SHOW_NOTIFICATION
+              message: 'Done'
+```
+
 **Use Cases:**
 
 - **Long-running workflows**: Provide visibility into multi-step LLM operations
@@ -137,6 +167,338 @@ See the [Flow Monitor Guide](./guides/configuration/flow-monitor.md) for complet
 - New `EMIT_EVENT` (`DISPATCH_EVENT`) step emits custom events for automation chains.
 - Trigger policies support `skip`, `queue`, and `parallel` behavior while an action is running.
 - Supported event sources: `aikit`, `system`, `custom`.
+
+See the [Swing Integration Guide](./guides/configuration/swing-integration.md) for full documentation on event-driven triggers.
+
+**🤖 Agent Skills**
+
+Skills are reusable instruction sets stored on the server that can be dynamically loaded into AI completion steps at runtime. This separates prompt engineering from flow configuration and makes instruction sets reusable across multiple actions.
+
+- Skills are stored as `SKILL.md` files in `/SysConfig/ProActions/Skills/<skillName>/`
+- Reference documents (e.g., style guides, terminology lists) can be stored under `<skillName>/references/`
+- When loaded, skills are injected into the system prompt automatically
+- A built-in `read_skill_reference` tool is exposed to the AI so it can retrieve reference documents on demand
+- The base path for skills is configurable via `skillsBasePath` in `pro-actions-config.js`
+
+```yaml
+- step: HUB_COMPLETION
+  behavior: 'You are a writing assistant.'
+  instruction: 'Improve this article: {textContent}'
+  skills:
+    - editorial-style    # Loads /SysConfig/ProActions/Skills/editorial-style/SKILL.md
+    - seo-guidelines     # Loads /SysConfig/ProActions/Skills/seo-guidelines/SKILL.md
+```
+
+See the [AI Integration Guide — Agent Skills](./guides/configuration/ai-integration.md#agent-skills) for full documentation including loading modes, reference documents, and the base path configuration.
+
+**🛠️ Built-in AI Tools**
+
+ProActions now provides a library of pre-configured tools that can be enabled for AI function calling without writing custom function definitions. These tools give the LLM direct access to document content, metadata, and user interaction.
+
+- **Content tools**: `getTextContent`, `getXmlContent`, `getTextAtXpath`, `replaceTextAtCursor`, `insertXmlAtCursor`, and many more
+- **Document info tools**: `getDocumentId`, `getMetadata`, `getWorkflowStatus`, `getChannel`, etc.
+- **Container tools**: For container (report/DWP) documents
+- **User interaction tools**: `askSingleChoice`, `askMultipleChoice`, `askFreeformQuestion`, `askConfirmation` — pause the AI and prompt the user directly from the monitor
+- **Tool aliases**: Define virtual tools with preset arguments to simplify what the AI sees
+- **Alias templates**: Share configuration across multiple aliases using `aliasTemplate` / `extend`
+- **Auto-discovery**: Use `autoDiscoverTools: true` to let the model discover and activate available tools on demand
+
+```yaml
+- step: HUB_COMPLETION
+  instruction: 'Classify the article and update its metadata'
+  builtinTools:
+    - ContentTools
+    - DocumentInfoTools
+    - alias: getHeadline
+      target: getTextAtXpath
+      args:
+        xpath: '/doc/story/headline'
+```
+
+See the [Built-in AI Tools Reference](./guides/configuration/builtin-ai-tools.md) for the complete tool catalog.
+
+**🔌 MCP (Model Context Protocol) Integration**
+
+Connect to MCP servers via ProActions Hub and expose their tools to LLMs or invoke them directly from flows.
+
+- **`HUB_MCP_TOOLS`**: List all available tools from an MCP server
+- **`HUB_MCP_INVOKE`**: Directly invoke an MCP tool from a flow step (without an LLM)
+- Use `builtinTools` with `mcp:` entries to expose MCP tools to an AI completion step
+
+```yaml
+# Invoke an MCP tool directly
+- step: HUB_MCP_INVOKE
+  server: filesystem
+  tool: read_file
+  arguments:
+    path: '/documents/template.md'
+
+# Expose MCP tools to an LLM
+- step: HUB_COMPLETION
+  instruction: 'Read and summarize the template'
+  builtinTools:
+    - mcp: 'filesystem'
+      only: ['read_file']
+```
+
+See the [AI Integration Guide](./guides/configuration/ai-integration.md#model-context-protocol-mcp-tools) for full documentation.
+
+**🔄 Streaming LLM Responses**
+
+OpenAI completion steps now support streaming mode. Tokens from the LLM are displayed in the Flow Monitor in real time as they arrive, providing immediate feedback for long completions.
+
+- Streaming works with both plain text and JSON (`response_format: 'json_object'`) responses
+- Tool call streaming is also supported
+- Streaming is transparent — the final `flowContext.text` / `flowContext.object` output is identical to non-streaming mode
+- The monitor stays open during streaming and fades only after the response is complete
+
+**🏗️ Block Drop Integration (Swing)**
+
+Trigger ProActions flows automatically when a block element is dropped in the Swing editor. This enables powerful automation for drag-and-drop scenarios such as cross-story copies, channel migrations, and version restores.
+
+```yaml
+- title: 'Auto-translate Dropped Content'
+  hidden: true
+  swing:
+    onBlockDrop:
+      enable: true
+      runWhen:
+        isCrossStory: true
+      when: "options.sourceLanguage !== options.targetLanguage"
+  flow:
+    - step: DEEPL_TRANSLATE
+      instruction: '{{ flowContext._dropInfo.xmlContent | safe }}'
+      target_lang: '{{ flowContext._dropInfo.targetLanguage }}'
+    - step: REPLACE_XML
+      at: CURSOR_PARAGRAPH
+```
+
+Drop information is available via `flowContext._dropInfo` (blockType, xmlContent, textContent, sourceLanguage, targetLanguage, isCrossStory, etc.).
+
+See the [Swing Integration Guide](./guides/configuration/swing-integration.md#block-drop-integration) for all configuration options.
+
+**🧩 New Steps**
+
+- **`PLATFORM`**: Route flow execution to platform-specific branches (`swing`, `prime`, `standalone`) with an optional `default` fallback. Enables writing portable flows that behave differently depending on where they run.
+
+  ```yaml
+  - step: PLATFORM
+    swing:
+      - step: REPLACE_TEXT
+        at: CURSOR
+    prime:
+      - step: SHOW_RESPONSE
+        title: 'Result'
+    default:
+      - step: SHOW_NOTIFICATION
+        message: '{{ flowContext.text }}'
+  ```
+
+- **`GET_ZONES`**: Retrieve zone and linked document information from a DWP or Report. The result is stored in `flowContext.object` as an array of zone descriptors.
+
+- **`GET_PURE_TEXT`**: Extract plain text from the document with XML tags removed and optional character normalization. Useful when you need clean, AI-consumable text without markup.
+
+- **`TAG_PURE_TEXT`**: Mark segments of text in the document with a virtual or real XML tag. Useful for highlighting AI-identified segments (e.g., claims for fact-checking, passages for review).
+
+- **`CLEAR_TAGS`**: Remove all virtual tags that were previously added by `TAG_PURE_TEXT`.
+
+**⚙️ Step Improvements**
+
+- **`SCRIPTING` — `returnAs` option**: Treat the script body as an expression and assign the result directly to a `flowContext` variable, without needing an explicit `return` statement. Useful for concise one-liner scripts.
+
+  ```yaml
+  - step: SCRIPTING
+    script: flowContext.items.filter(i => i.active).length
+    returnAs: activeCount
+  ```
+
+- **`SANITIZE` — `normalizeCharacters`**: New option to normalize typographic characters (curly quotes, em dashes, etc.) to their ASCII equivalents during sanitization.
+
+- **`SHOW_RESPONSE` — Markdown mode**: Render the response as formatted Markdown in the modal dialog instead of plain text, enabling richer formatted output.
+
+- **`FORM` step**: The `FORM` step now has full schema support, documentation, and examples. All field types and form configuration options are validated.
+
+**📡 Monitor Interaction Steps**
+
+Eight dedicated flow steps let you interact with and display data in the Flow Monitor directly from YAML — no scripting required:
+
+_Interactive steps_ — pause the workflow and wait for user input:
+
+- **`MONITOR_STATUS`**: Display a status message in the monitor during execution. Supports message types (`info`, `status`, `warning`, `success`, `error`) and an optional `clear` flag to reset previous messages.
+
+  ```yaml
+  - step: MONITOR_STATUS
+    message: 'Connecting to API...'
+    type: status
+
+  - step: OPENAI_COMPLETION
+    # ...
+
+  - step: MONITOR_STATUS
+    message: 'Done!'
+    type: success
+  ```
+
+- **`MONITOR_CONFIRM`**: Ask the user a Yes/No question. The result is written to `flowContext.confirmed` (boolean) and can be named via `outputs`.
+
+  ```yaml
+  - step: MONITOR_CONFIRM
+    message: 'Publish this article?'
+    confirm: 'Yes, Publish'
+    cancel: 'Not yet'
+    confirmType: success
+
+  - step: IF
+    condition: '{{ flowContext.confirmed }}'
+    then:
+      - step: SHOW_NOTIFICATION
+        message: 'Published!'
+  ```
+
+- **`MONITOR_CHOICE`**: Present a list of labelled options. Supports single and multi-select modes, optional custom text input alongside the choices, and a configurable default.
+
+  ```yaml
+  - step: MONITOR_CHOICE
+    message: 'Select export format:'
+    choices:
+      - id: pdf
+        label: 'PDF Document'
+      - id: docx
+        label: 'Word Document'
+    outputs:
+      - type: text
+        name: format
+  ```
+
+- **`MONITOR_INPUT`**: Collect a single line of text from the user. Supports `placeholder`, `default`, `required`, `maxLength`, and a custom `errorMessage`.
+
+  ```yaml
+  - step: MONITOR_INPUT
+    message: 'Enter a title:'
+    placeholder: 'Breaking News...'
+    required: true
+    outputs:
+      - type: text
+        name: userTitle
+  ```
+
+_Display steps_ — render structured data in the monitor panel (no user input required):
+
+- **`MONITOR_JSON`**: Render an object or array as syntax-highlighted JSON. Optional `title` and `maxDepth`.
+- **`MONITOR_TABLE`**: Render an array of objects as a table. Optional `title` and `maxRows`.
+- **`MONITOR_KEYVALUE`**: Render an object as a labeled key-value list. Optional `title`.
+- **`MONITOR_METRICS`**: Render numerical metrics with labels. Optional `title`.
+
+  ```yaml
+  - step: MONITOR_METRICS
+    title: 'Content Analysis'
+    data:
+      Words: '{{ flowContext.wordCount }}'
+      'Reading Time': '{{ flowContext.readingTime }} min'
+      'Readability Score': '{{ flowContext.score }}/10'
+  ```
+
+See the [Flow Monitor Guide](./guides/configuration/flow-monitor.md) for the full reference on all eight steps.
+
+**🏗️ Reusable Blocks**
+
+A new `BLOCKS` section in `AI_KIT` (and in individual sections/actions) lets you define reusable constants, variables, flows, and scripts that are shared across your configuration without copy-pasting.
+
+- **`constants`**: Static values (strings, numbers) referenced as `{{ global.constants.myValue }}`
+- **`vars`**: Dynamic expressions evaluated at resolve-time
+- **`flows`**: Reusable step sequences callable via `CALL_FLOW`
+- **`scripts`**: Reusable script strings for the `SCRIPTING` step
+
+Blocks are namespaced: `global.*`, `section.*`, `local.*`, and `imports.*` (for imported modules).
+
+```yaml
+AI_KIT:
+  BLOCKS:
+    constants:
+      apiBasePath: /SysConfig/ProActions/lib
+      defaultModel: gpt-4o
+
+  SECTIONS:
+    - section: Editorial
+      blocks:
+        flows:
+          normalize:
+            - step: SANITIZE
+            - step: REPLACE_TEXT
+              at: FULL
+      actions:
+        - title: Normalize Story
+          flow:
+            - step: CALL_FLOW
+              ref: section.flows.normalize
+```
+
+Blocks also support **module imports**: include a YAML file with `imports` and reference its blocks under `imports.<alias>.*`.
+
+```yaml
+- section: Translations
+  imports:
+    - from: '{{ global.constants.apiBasePath }}/translate.module.yaml'
+      as: translate
+  actions:
+    - title: Translate to French
+      flow:
+        - step: CALL_FLOW
+          ref: imports.translate.flows.toFrench
+```
+
+See the [Reusable Blocks Guide](./guides/configuration/reusable-blocks.md) for the full reference.
+
+**🔗 CALL_FLOW and Scoped Flow References**
+
+`CALL_TEMPLATE` now has a `CALL_FLOW` alias and a new `ref` option for calling flows defined in `BLOCKS` namespaces. The legacy `name`-based lookup against `TEMPLATES:` continues to work unchanged.
+
+```yaml
+# Legacy — still works
+- step: CALL_TEMPLATE
+  name: 'My Template Name'
+
+# New — scoped reference from BLOCKS
+- step: CALL_FLOW
+  ref: section.flows.normalize
+
+# Dynamic ref resolved at runtime
+- step: CALL_FLOW
+  ref: '{{ flowContext.selectedFlow }}'
+```
+
+The `ref` value is a dot-path into the resolver scope (`global.flows.*`, `section.flows.*`, `local.flows.*`, `imports.<alias>.flows.*`).
+
+**🔧 Custom Template Filters**
+
+ProActions now ships a set of built-in Nunjucks filters for working with objects and arrays directly inside `{{ }}` expressions:
+
+- **`pluck(path)`** — extract a nested property from every item in an array: `{{ flowContext.users | pluck('profile.name') | join(', ') }}`
+- **`find(attr, value)`** — return the first array item where `attr === value`
+- **`getAttr(attr)`** — safely read a property from an object (own properties only, no prototype traversal)
+- **`compact`** — remove falsy values from an array
+- **`flatten`** — flatten one level of nested arrays
+- **`sum(attr?)`** — sum array values (or a numeric attribute of each item)
+
+These can be chained with all standard Nunjucks filters (`upper`, `trim`, `truncate`, `replace`, `join`, etc.).
+
+```yaml
+- step: SET
+  # Extract names of active users and join them into a comma list
+  activeNames: "{{ flowContext.users | find('active', true) | pluck('name') | join(', ') }}"
+  # Compact removes nulls/undefineds before further processing
+  cleanList: "{{ flowContext.rawList | compact | join(' | ') }}"
+```
+
+See the [Nunjucks Templates Guide](./guides/howto/use-nunjucks-templates.md#custom-resolver-filters) for the full filter reference.
+
+**🔲 Prime Integration Improvements**
+
+Significant improvements to the Prime adapter:
+
+- `isPageContext` support: Flows can now detect whether they are running in a page context within Prime, enabling page-aware logic.
+- Improved XML read/write operations and context detection across a broader set of Prime editor modes.
+- Better compatibility with the Prime 8 command palette and resizable palette via `CHANGE_VIEW_SIZE`.
 
 **⚠️ BREAKING CHANGE: Client adapter data APIs are now async**
 
@@ -159,7 +521,6 @@ If you use these methods in `SCRIPTING`, migrate to async mode and `await`:
     return flowContext;
 ```
 
----
 
 ### 1.1.0 - October 24 2025
 

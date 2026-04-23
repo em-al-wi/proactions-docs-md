@@ -67,6 +67,10 @@ If you don't have a `pro-actions-config.js` file, use the one from the release b
 ```javascript
 (() => {
   window.SwingProActionsConfig = {
+    // Custom path to the main AI-Kit configuration file
+    // Defaults to '/SysConfig/pro-actions.ai-kit.yaml'
+    // configPath: '/SysConfig/pro-actions.ai-kit.yaml',
+
     // Fallback keyboard shortcut for opening ProActions
     // (when editor context shortcut is not available)
     openHotkey: 'cmd+k,ctrl+k',
@@ -122,7 +126,7 @@ AI_KIT:
       endpoint: "{BASE_URL}/swing/proactions"
       target: openai
       defaultBehavior: |
-        You are an assistant who helps journalists write their content.
+        You are an assistant who helps authors write their content.
         Answer without unnecessary explanations.
         Answer in English unless instructed otherwise.
 
