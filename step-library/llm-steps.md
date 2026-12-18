@@ -81,7 +81,7 @@ Azure OpenAI speech step alias.
 ```yaml
 
 - step: AZURE_OPENAI_SPEECH
-  model: "tts-1"
+  model: "gpt-4o-mini-tts"
   voice: "alloy"
   response_format: "mp3"
 
@@ -208,7 +208,7 @@ ProActionsHub-compatible speech generation step. Inherits behavior from OPENAI_S
 ```yaml
 
 - step: HUB_SPEECH
-  model: "tts-1"
+  model: "gpt-4o-mini-tts"
   voice: "alloy"
   response_format: "mp3"
 
@@ -236,6 +236,35 @@ Hub-compatible transcription step (delegates to hub service). Writes transcripti
 
 - step: HUB_TRANSCRIPTION
   model: "whisper-1"
+
+```
+
+
+---
+
+
+### [HUB_VOICE_AGENT](./steps/HUB_VOICE_AGENT.md)
+
+Full-duplex voice session routed through ProActions Hub (WebSocket only — a proxy cannot relay WebRTC media). Same capabilities as OPENAI_VOICE_AGENT but uses Hub for centralized API key management and request routing.
+
+
+
+
+**Version:** 1.0.0
+
+
+
+**Example:**
+```yaml
+
+- step: HUB_VOICE_AGENT
+  service: HUB_REALTIME
+  behavior: |
+    You are a helpful editorial voice assistant.
+
+    Complete the user's request, then call end_session with a concise summary.
+  voice: marin
+  maxDurationSecs: 300
 
 ```
 
@@ -320,7 +349,7 @@ Delete a thread using its id. Provide the thread object or id via inputs.
 
 ### [OPENAI_IMAGE_GENERATION](./steps/OPENAI_IMAGE_GENERATION.md)
 
-Generate images using OpenAI image models (DALL·E and GPT-Image-1). Supports model, size, quality, count (n), response_format and other parameters. The generated images are stored in the configured output key or default `imageList`.
+Generate images using OpenAI GPT Image models (default gpt-image-2.5-sunburst). Supports model, size, quality, count (n), output_format and background. The generated images are stored in the configured output key or default `imageList`.
 
 
 **Aliases:** SERVICE_OPENAI_IMAGE_GENERATION
@@ -363,7 +392,7 @@ Generate speech audio using the OpenAI Speech API (or corresponding Hub/Azure va
 ```yaml
 
 - step: OPENAI_SPEECH
-  model: "tts-1"
+  model: "gpt-4o-mini-tts"
   voice: "alloy"
   response_format: "mp3"
 
@@ -469,6 +498,35 @@ Transcribe audio using OpenAI (or Azure/Hub variants). Reads an audio file/blob 
 
 - step: OPENAI_TRANSCRIPTION
   model: "whisper-1"
+
+```
+
+
+---
+
+
+### [OPENAI_VOICE_AGENT](./steps/OPENAI_VOICE_AGENT.md)
+
+Full-duplex voice session using the OpenAI Realtime API over WebRTC (default, with automatic WebSocket fallback). Captures microphone input, streams to the model, plays back the spoken response, and accumulates a conversation transcript. Supports tool calls and structured results.
+
+
+
+
+**Version:** 1.0.0
+
+
+
+**Example:**
+```yaml
+
+- step: OPENAI_VOICE_AGENT
+  service: OPENAI_REALTIME
+  behavior: |
+    You are a helpful editorial voice assistant.
+
+    Complete the user's request, then call end_session with a concise summary.
+  voice: marin
+  maxDurationSecs: 300
 
 ```
 

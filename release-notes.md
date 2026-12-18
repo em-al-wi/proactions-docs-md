@@ -8,6 +8,25 @@ All notable changes to ProActions are documented in this file.
 
 ## Recent Highlights
 
+### What's New in 1.3.0 (December, 2026)
+
+- ⚠️ **ProActions Hub: legacy AI-Link `targets` deprecated** — migrate Hub configurations to `aiTargets`; see the [migration guide](./hub/config/ai-link-migration.md).
+- 🎙️ **Voice Agents** — new `OPENAI_VOICE_AGENT` / `HUB_VOICE_AGENT` steps for full-duplex spoken conversations via the OpenAI Realtime API. Direct OpenAI sessions default to WebRTC with automatic WebSocket fallback; Hub sessions use its Realtime WebSocket relay. Tool calling, skills, and dynamic tool discovery all work mid-session. `vad: { type: push_to_talk }` disables automatic turn detection in favor of an explicit hold-to-talk control in the voice bar.
+- 🧰 **StoryEditor** — a curated, task-level tool provider for editorial agents: safe validated text edits (`searchAndReplaceText`, `appendParagraph`), semantic named fields (`getField`/`setField`), and visual marking (`markSegments`/`clearMarks`) — no custom scripts needed.
+- 📝 **Story Text Edits** — new `GET_STORY_BLOCKS` / `APPLY_TEXT_EDITS` steps and `response_format: text_edits` for whole-story LLM edits (proofreading, style, structure, fact-check notes). The model edits numbered blocks; links, captions, embedded objects and placeholders stay protected, and invalid edits change nothing. Preview, apply, or let the editor choose in a Flow Monitor checklist.
+- ✂️ **Cut to Length** — new `APPLY_TEXT_CUTS` step and `response_format: text_cuts` shorten a story by a known amount (typically the print overmatter). The model only proposes ranked cut candidates, with alternatives grouped; the engine measures what each one saves, detects the candidates that cannot be combined and preselects enough of them for the target. `mode: review` shows a cut panel in the Flow Monitor with a live character/line meter, inline alternatives and editor highlights that follow the checkboxes; `cutBy` (characters to remove) and `targetLength` are both accepted, and `GET_STORY_BLOCKS` can append each block's character count (`showLength: true`) so the model can size its cuts.
+- ⚙️ **Configurable Built-in Tools** — `builtinTools` class entries now accept a `config:` block, validated against each provider's declared options and resolved from templates once per session (`{{ imports.env.doc.headline }}`, etc.).
+- 🎯 **Conditional Tool & Skill Exposure (`when:`)** — gate `builtinTools`, `tools`, and `skills` entries with a template condition or boolean, evaluated once when the request or voice session is built. Gated-off tools are never advertised to the model and gated-off skills are never fetched.
+- 🔁 **Parallel skill loading & structured tool errors** — skills configured on a completion or voice step now load concurrently instead of sequentially; builtin tool failures are now reported through a dedicated error signal instead of string-matching content, so a tool result that happens to start with "Error:" is no longer misclassified as a failure.
+- ⚡ **Native-typed expression resolution** — `{{ … }}` templates now return native values (objects, arrays, numbers, booleans) when the entire YAML value is one expression. Dotted paths like `{{ flowContext.object.findings }}` work directly with steps such as `MONITOR_TABLE`. No more SET-alias workarounds.
+- 🔢 **Automatic numeric coercion in SET / WHILE / BREAK** — numeric expressions like `{{ flowContext.counter + 1 }}` already yield a number. `convertTo: "number"` is no longer needed and is now soft-deprecated.
+- 🚀 **Resolver performance** — added a dedicated path-only fast-path for `{{ flowContext.x.y.z }}` that bypasses Nunjucks entirely. Hot-path `isAvailable` checks stay sub-microsecond.
+- 🔌 **Generic deprecation warnings** — new internal helper for deduplicated, action-scoped deprecation warnings surfaced through the FlowMonitor diagnostic stream.
+- 🛡️ **Guarded monitor close** — closing the Flow Monitor (× or `Escape`) while actions still run now asks whether to stop them instead of hiding them out of reach. Runs with `enableCancellation: false` are never stopped by a close; the monitor minimizes to the pill so they stay visible and recoverable.
+- 🪟 **Free-floating Flow Monitor** — drag the panel by its header and resize it from any edge or corner; the position and size are remembered. Double-click resets it.
+- 🧪 **USER_SELECT try-out mode** — with `applySteps` and `restoreValue`, each clicked option is applied to the document while the dialog stays open; Cancel or "Restore original" puts the original back.
+- 🖼️ **GPT Image models** — `OPENAI_IMAGE_GENERATION` defaults to `gpt-image-2.5-sunburst` and accepts any model or Azure deployment name; DALL·E support was removed.
+
 ### What's New in 1.2.0 (April, 2026)
 
 - 📊 **Flow Monitor** - Real-time visualization and control of running workflows
@@ -29,7 +48,7 @@ All notable changes to ProActions are documented in this file.
 - 🔗 **CALL_FLOW / Scoped References** - New `CALL_FLOW` step alias and `ref` option to call flows defined in `BLOCKS` by dot-path
 - 🔧 **Custom Template Filters** - Built-in Nunjucks filters for array/object traversal: `pluck`, `find`, `getAttr`, `compact`, `flatten`, `sum`
 
-### What's New in 1.1.0 (latest)
+### What's New in 1.1.0
 
 - 🎨 **Interactive Diff** - Review and selectively accept/reject text changes with granular control
 - ⚡ **Inline Steps** - Improved UX with background processing for FORM, USER_SELECT, and SHOW_RESPONSE
@@ -52,13 +71,14 @@ All notable changes to ProActions are documented in this file.
 - **Form Enhancements** (1.0.10) - Rich form components (HTML, Markdown, Diff)
 - **Progress Bars** (1.0.8) - Visual feedback for long-running workflows
 - **Context Menus** (1.0.7) - Text selection and one-click menus
-- **ProActions Hub** - Centralized API key management for 40+ AI providers
+- **ProActions Hub** - Centralized API key management for 17 native AI providers plus any OpenAI-compatible endpoint
 - **Multi-Language Support** - English, Spanish, French, Italian, German
 
 ---
 
 ## Version History
 
+- [1.3.0 - December 18, 2026](#130---december-18-2026) - Voice Agents, StoryEditor, Story Text Edits, Cut to Length, configurable/conditional built-in tools, native-typed expressions
 - [1.2.0 - April 23, 2026](#120---april-23-2026) - Flow Monitor, Agent Skills, Built-in AI Tools, MCP Integration, Block Drop
 - [1.1.0 - October 24, 2025](#110---october-24-2025) - Interactive Diff, Swing Integration, Enhanced Workflows
 - [1.0.12 - February 7, 2025](#1012---february-7-2025) - Slash Menu, ElevenLabs, Prime 8
@@ -75,6 +95,279 @@ All notable changes to ProActions are documented in this file.
 ---
 
 ## Detailed Release Notes
+
+### 1.3.0 - December 18, 2026
+
+:::warning[ProActions Hub — legacy targets deprecated]
+ProActions Hub 1.3.0 moves AI-Link to a new, built-in AI engine. Provider entries in the legacy `targets:` section are deprecated and will be removed in a future release, and every request served by one now logs a deprecation warning. Migrate those entries to `aiTargets` — same `x-target` ids, no client change — following the [Hub migration guide](./hub/config/ai-link-migration.md); Hub-side changes are summarized in the [Hub Release Notes](./hub/release-notes.md).
+:::
+
+**🎙️ Voice Agents**
+
+Two new steps run full-duplex voice sessions against the OpenAI Realtime API: the model listens through the microphone, speaks its responses, and can call tools while talking.
+
+- **`OPENAI_VOICE_AGENT`** — connects directly using a short-lived ephemeral key. Defaults to WebRTC (native echo cancellation, automatic barge-in truncation) with automatic WebSocket fallback if the connection can't be established.
+- **`HUB_VOICE_AGENT`** — identical, routed through ProActions Hub over WebSocket for centralized key management.
+- Configurable voice activity detection (`semantic_vad`, `server_vad`, or `push_to_talk`), server-side noise reduction, reasoning effort, and transcription model.
+- **Push-to-talk** (`vad: { type: push_to_talk }`) turns off server-side turn detection entirely — the user opens and closes the mic explicitly via a hold control (mouse, touch, or spacebar anywhere in the focused monitor) in the voice bar. The `bargeIn` option controls what a press does while the agent is speaking: `press` (default) interrupts immediately, `speech` interrupts only once the user's voice is actually detected, `off` never interrupts. Holds shorter than 300ms are discarded as accidental taps rather than sent.
+- `builtinTools`, `tools`, `skills`, `when:`, `config:`, and `autoDiscoverTools` all work inside a voice session, resolved once when the session starts. Dynamically activated tools are pushed into the live session via a Realtime `session.update` — no restart needed.
+- The model ends the session by calling the built-in `end_session` tool, optionally passing a human-readable `summary` and structured `result`. The transcript and summary are written to `flowContext.text`; the result is written to `flowContext.object`. An optional `usage` output exposes accumulated token usage.
+
+```yaml
+- step: OPENAI_VOICE_AGENT
+  behavior: |
+    You are a helpful editorial voice assistant.
+    Complete the requested task, then call end_session with a concise summary.
+  builtinTools:
+    - class: StoryEditor
+      when: '{{ not client.isReadonly() }}'
+      config:
+        fields:
+          headline: '/doc/story/grouphead/headline/p'
+  maxDurationSecs: 300
+```
+
+See the [Voice Agents Guide](./guides/configuration/voice-agents.md) for transports, VAD tuning, and the full tool/skill integration story.
+
+**🧰 StoryEditor — Curated Editorial Tools**
+
+A new built-in tool provider gives agentic flows (text and voice) a safe, task-level editing surface without custom scripts:
+
+- **`searchAndReplaceText`** — finds and replaces the first occurrence of exact text. The replacement is validated (well-formed XML, allowed elements only, whole-document re-check) before it is applied; on rejection the document is left untouched and the model receives a structured hint to correct its call.
+- **`appendParagraph`** — appends a new paragraph, auto-escaping stray ampersands and stripping invalid markup rather than failing the call.
+- **`getField` / `setField`** — read and write named document fields (e.g. `headline`, `summary`) configured once via `config.fields`; the field names appear as an enum in the tool schema, so the model can't request a field that doesn't exist. Both tools are omitted from the session entirely when no fields are configured.
+- **`readStory`, `readSelection`, `readCurrentParagraph`, `replaceCurrentParagraph`, `markSegments`, `clearMarks`** — task-named delegations with editorial defaults (virtual, tolerant-matching marks) baked in.
+
+```yaml
+builtinTools:
+  - class: StoryEditor
+    only: [readStory, searchAndReplaceText, getField, setField]
+    config:
+      fields:
+        headline: '/doc/story/grouphead/headline/p'
+        summary: '/doc/story/summary/p'
+```
+
+`ContentTools` and `HighlightTools` remain the stable low-level primitives that StoryEditor is built on. See the [Built-in AI Tools Reference](./guides/configuration/builtin-ai-tools.md#storyeditor).
+
+**📝 Story Text Edits — Whole-Story LLM Editing**
+
+Two new steps plus a dedicated response format let a model edit an entire story — proofreading, spelling and style, structure, fact-check notes — without touching markup it cannot see.
+
+- **`GET_STORY_BLOCKS`** — reads the content root as numbered, role-labelled blocks (`[b3 text/p] The probe made <b>breif</b> contact…`). Blocks default to the nearest non-inline ancestor of text, so no DTD knowledge is required; `xpath`, `blockElements`, `ignoreElements` and `inlineElements` adapt the read per customer DTD.
+- **`response_format: text_edits`** — a strict JSON schema named `text_edits` for `OPENAI_COMPLETION`, `HUB_COMPLETION` and `AZURE_OPENAI_COMPLETION`. The model answers `{ "edits": [...] }`; the parsed payload lands in `flowContext.object`. No system prompt is injected, so the editorial rules stay in `behavior`.
+- **`APPLY_TEXT_EDITS`** — validates and applies the edits. `mode: preview` reports and highlights without writing (allowed on read-only documents), `mode: apply` writes once, and `mode: review` shows a Flow Monitor checklist where the editor unchecks what should not be applied. `selection` picks finding ids, `atomic` makes the batch all-or-nothing, `allowedOps` restricts the operations, `insertElements` widens the types inserts may use, and `forceWrite` bypasses the read-only check.
+- **Eleven operations** — `replace`, `rewrite`, `comment`, `insert_before`, `insert_after`, `delete`, `split`, `merge`, `move_before`, `move_after`, `retype`. Structural operations move existing nodes, so links, captions and embedded objects survive splitting and merging.
+- **Safety** — hidden markup (links, captions, embedded objects, placeholders, formatting with attributes) is preserved; a stale-block guard rejects edits whose block changed since the read; invalid edits change nothing and report an error code plus a hint written for the model; at most one write reaches the document. In Prime, preview and comment highlights are stored in the document until `CLEAR_TAGS` removes them.
+- **Review without touching the story** — `mark: false` on `APPLY_TEXT_EDITS` and `APPLY_TEXT_CUTS` creates no editor highlights: each finding is shown with its surrounding text in the Flow Monitor, and the story is unchanged until the user applies. Comment notes are then reported only in the monitor (status `rejected`, error `marks_disabled`). Recommended in Prime, where highlights are saved in the document.
+- **StoryEditor tools** — `readStoryBlocks`, `applyTextEdits`, `proposeTextEdits` and `applyProposedEdits` expose the same engine to agents, governed by `allowedOps`, `atomicEdits` (default `true`), `reviewEdits`, `insertElements`, `blockElements` and `ignoreElements`.
+- Prime XML writes keep the original prolog (XML declaration and DOCTYPE) unchanged.
+
+```yaml
+- step: GET_STORY_BLOCKS
+- step: HUB_COMPLETION
+  response_format: text_edits
+  behavior: |
+    You are a proofreader. Fix spelling and grammar only. Never change meaning or formatting.
+    Use op "rewrite" for blocks with several fixes and op "replace" for single words.
+    Return an empty edits array when the story is already correct.
+  instruction: "{{ flowContext.text }}"
+- step: APPLY_TEXT_EDITS
+  mode: review
+  allowedOps: [replace, rewrite, comment]
+```
+
+See the [Story Text Edits Guide](./guides/configuration/story-text-edits.md).
+
+**✂️ Cut to Length**
+
+A new step and response format shorten a story by a known amount — typically the print overmatter — with cuts the editor chooses. The model only proposes cuts; the length arithmetic is exact.
+
+- **`response_format: text_cuts`** — the model answers `{ "cuts": [...] }`: ranked candidates (`delete` a paragraph, `replace` a passage with a shorter one, `rewrite` a paragraph), a `priority` from 1 (cut first) to 3, and a shared `group` label for alternatives of the same passage.
+- **`APPLY_TEXT_CUTS`** — measures what every cut removes, links cuts that cannot be combined, and preselects cuts until the target (`cutBy` characters, or `targetLength`) is reached. `mode: review` opens a cut panel in the Flow Monitor: a live meter (characters, new length, estimated lines via `charsPerLine`), the cuts grouped by paragraph with one-click alternative swaps, editor highlights that follow the checkboxes, and optional *Ask for more cuts* rounds (`allowMore`, `previous`). `mode: preview` reports without writing; `mode: apply` writes the preselection or a `selection`. Every write is atomic.
+- **`GET_STORY_BLOCKS` `showLength: true`** — appends each block's character count to its line (`[b3 text/p · 412] …`); an optional `json` output returns the measured length.
+
+See the [Cut to Length Guide](./guides/configuration/text-cuts.md) for a ready-to-use section.
+
+**🪟 Flow Monitor Improvements**
+
+- **Free-floating panel** — drag the monitor by its header and resize it from all four edges and corners. The position and size persist; double-click a resize edge to reset. Maximize is now a header button instead of double-click only.
+- **Guarded close** — closing the monitor (× or `Escape`) while actions run asks whether to stop them. **Stop and close** cancels every cancellable visible run; **Keep running** leaves them alone. Runs with `enableCancellation: false` are never stopped by a close (the monitor minimizes to the pill), and runs with the monitor disabled are never cancelled.
+- **Errors stay visible** — a failed flow shows its message, a collapsible stack trace and a **Copy error** button in the panel, not only in the transient host toast.
+- **Attention cues** — the pill shows *Action required* while a prompt waits; a new run no longer collapses an open panel; `maxVisible` truncation is reported as a "+N more" chip.
+- **`Escape` is scoped to the monitor** — it no longer cancels the first running flow when pressed elsewhere in the editor. Inside a prompt, `Escape` cancels the prompt, not the flow.
+- **Monitored inline flows** — a flow run from YAML text (`aikit.executeActionFromText`) accepts a top-level `monitor:` block, same shape as on an action or section. Prompts, review panels and cancellation then work as in a registered action; before, every monitor prompt in an inline flow was cancelled immediately.
+
+```yaml
+monitor:
+  enabled: true
+flow:
+  - step: APPLY_TEXT_CUTS
+    mode: review
+```
+
+**💬 Monitor prompt changes**
+
+- **`MONITOR_CONFIRM`** — renders exactly two buttons and returns `true` only when the user clicks confirm. `confirm` / `cancel` labels default to localized text instead of English.
+- **`MONITOR_CHOICE`** — `default` accepts a string or an array; single-select mode is a radio group; `required` is enforced; `min` / `max` apply only to multi-select.
+- **`MONITOR_INPUT`** and the user-interaction tools localize Submit / Cancel / Skip and placeholders.
+- **`MONITOR_TABLE` and other structured data** — columns are the union of all row keys, long tables get a *show all / show fewer* toggle, and rows that are not objects are rendered instead of dropped.
+- Markdown links in monitor feedback open in a new tab.
+
+**🧪 USER_SELECT Try-Out Mode**
+
+`applySteps` runs each time the user clicks an option, with the option in the text output, so the change is visible in the document while the dialog stays open. **Done** keeps the applied option and continues the flow; **Restore original** and **Cancel** re-apply `restoreValue` through `applySteps`, so no rejected option is left behind. `restoreValue` is required with `applySteps`.
+
+```yaml
+- step: USER_SELECT
+  restoreValue: '{{ client.getTextAtXpath("/doc/story/grouphead/headline/p") | safe }}'
+  applySteps:
+    - step: REPLACE_TEXT
+      at: XPATH
+      xpath: /doc/story/grouphead/headline/p
+```
+
+**🖼️ Media Steps**
+
+- **`OPENAI_IMAGE_GENERATION`** (and the Azure / Hub variants) — `model` is a free string defaulting to `gpt-image-2.5-sunburst`, so newer GPT Image models and Azure deployment names work without a ProActions update. Size, quality and background options follow the GPT Image API.
+- **`PLAY_AUDIO`** — accepts a `Blob` source in addition to data URLs, http(s) URLs and raw base64.
+- **`OPENAI_SPEECH`** — examples use `gpt-4o-mini-tts`.
+
+**⚠️ BREAKING CHANGE: DALL·E removed from image generation**
+
+The DALL·E-only options `style`, `seed` and `response_format` are no longer supported, and `dall-e-2` / `dall-e-3` are no longer documented models. Switch the `model` to a GPT Image model and remove those options.
+
+**⚙️ Configurable Built-in Tools (`config:`)**
+
+`builtinTools` class entries can now carry a `config:` block, validated against the provider's declared configuration options (unknown keys warn but never fail the flow). `config:` values, alias `args`, and `when:` conditions are all resolved from templates once when the request or voice session is built — including references to `global`/`imports` block constants, so environment-specific facts like xpaths live in one shared module instead of being repeated in every flow.
+
+```yaml
+builtinTools:
+  - class: StoryEditor
+    config:
+      bodyXpath: '{{ imports.env.doc.body }}'
+      allowedElements: [p, h2, h3, ul, li, b, i, u]
+```
+
+**🎯 Conditional Tool & Skill Exposure (`when:`)**
+
+`builtinTools`, user-defined `tools`, and `skills` entries all accept an optional `when:` condition — a template expression or boolean, evaluated once when the request/session is built:
+
+```yaml
+builtinTools:
+  - alias: setHeadline
+    target: replaceTextAtXpath
+    args: { xpath: '/doc/story/headline' }
+    when: '{{ not client.isReadonly() }}'
+skills:
+  - name: xml-editing-rules
+    when: '{{ flowContext.expertMode }}'
+```
+
+A gated-off builtin tool is neither advertised to the model nor executable; a gated-off skill is never fetched from the server. Evaluation is fail-closed — an unresolvable condition logs a warning and disables the entry rather than risk exposing it. See [Conditional Tool Exposure](./guides/configuration/ai-integration.md#conditional-tool-exposure-when).
+
+**🔁 Tool & Skill Reliability Improvements**
+
+- **Parallel skill loading** — skills configured via `skills:` now load concurrently (SKILL.md content and reference listings in flight together) instead of one at a time, cutting the latency cost of multi-skill steps roughly to that of a single skill.
+- **Structured tool execution results** — the builtin tool executor now reports success/failure via a dedicated flag instead of pattern-matching the result content for an `"Error:"` prefix. A tool that legitimately returns text starting with "Error:" is no longer misclassified as a failed call.
+- **`only:` typo detection** — a `builtinTools` class entry's `only:` list is now checked against the class's actual tools; an entry that matches nothing (a typo, or a tool that lives in a different provider) is flagged with a console warning instead of silently vanishing.
+
+**⚡ Native-typed expression resolution**
+
+When the entire YAML value is a single `{{ … }}` expression, the resolver now returns the native JavaScript value instead of the stringified form:
+
+```yaml
+# Before — would stringify to "[object Object],[object Object]" and fail validation
+- step: MONITOR_TABLE
+  data: '{{ flowContext.object.findings }}'
+
+# After — returns the actual array reference, MONITOR_TABLE accepts it directly
+- step: MONITOR_TABLE
+  data: '{{ flowContext.object.findings }}'
+```
+
+This applies to dotted paths, filter chains, function calls, and arbitrary Nunjucks expressions:
+
+| Expression | Returns |
+|---|---|
+| `{{ flowContext.object.items }}` | array (reference preserved) |
+| `{{ flowContext.count + 1 }}` | number |
+| `{{ flowContext.enabled }}` | boolean |
+| `{{ flowContext.items \| sort \| first }}` | object (reference preserved) |
+| `{{ client.isTextSelected() }}` | boolean |
+
+**Interpolated strings stay as strings.** A template embedded in surrounding text — `'Hello {{ flowContext.name }}, you have {{ flowContext.count }} items'` — keeps today's string-rendering behavior. Only *whole-string* expressions return native values.
+
+**🔢 SET `convertTo` is soft-deprecated**
+
+Numeric expressions now naturally yield numbers. `convertTo: "number"` is no longer required:
+
+```yaml
+# Before
+- step: SET
+  count: '{{ flowContext.x + 1 }}'
+  convertTo: "number"
+
+# After
+- step: SET
+  count: '{{ flowContext.x + 1 }}'    # already a number
+```
+
+`convertTo` keeps working through 1.3.x; using it logs a one-time deprecation warning per action via the FlowMonitor diagnostic stream. Hard removal is scheduled for a future major version.
+
+**🚀 Resolver performance improvements**
+
+- Pure-path expressions (`{{ flowContext.x.y.z }}`) bypass Nunjucks entirely — sub-microsecond resolution.
+- Compiled Nunjucks templates are now cached process-wide, so repeated resolution of the same expression (typical inside loops) is significantly faster.
+- Hot-path callbacks like `isAvailable` and `swing.contextMenu.isEnabled` benefit directly.
+
+**⚠️ BREAKING CHANGE: Whole-string expressions return native values**
+
+Authors who took the *string output* of a whole-string `{{ … }}` template and assumed it was always a string need to adjust:
+
+- Removing redundant `convertTo: "number"` from SET steps is recommended (deprecated, see above).
+- Removing the `SET`-alias workaround for `MONITOR_TABLE`, `MONITOR_KEYVALUE`, and similar reference-consuming steps is recommended.
+- Conditions like `{{ flowContext.x }} === "5"` that worked because the resolver stringified the value should be rewritten as `{{ flowContext.x === 5 }}` (or `{{ flowContext.x | string }} === "5"` if the string semantics are intentional).
+- Missing paths in whole-string expression mode now return `undefined` instead of the empty string. Use the `default` filter for an explicit fallback: `{{ flowContext.maybeMissing | default('') }}`.
+- **Truthy/falsy semantics in `IF`, `WHILE`, and other conditional steps now follow native JavaScript rules.** Previously, the value of `condition: '{{ flowContext.x }}'` was stringified before evaluation, so `count: 0` was truthy (because `"0"` is a non-empty string) and `items: []` was falsy (because `[]` stringifies to `""`). Native semantics flip both: `0` is now falsy, `[]` is now truthy, and `NaN` is now falsy. Audit numeric checks (use `{{ flowContext.count > 0 }}` instead of `{{ flowContext.count }}`) and array-emptiness checks (use `{{ flowContext.items.length > 0 }}`).
+
+**⚠️ BREAKING CHANGE: Malformed Nunjucks templates throw instead of warn-and-passthrough**
+
+Previously, a render error inside an interpolated string (e.g. `'prefix {{ broken | nonexistent_filter }} suffix'`) was caught, logged via `console.warn`, and the original unrendered text was returned. The error is now propagated to the caller. This surfaces real authoring bugs that were previously silenced. Wrap calls in your own error handler if you genuinely want degradation, or — preferably — fix the broken expression. The wrapping `resolveToBoolean` helper (used by `IF`/`WHILE` conditions) keeps its existing catch-and-return-false behavior, so conditional flow control is unaffected.
+
+**⚠️ BREAKING CHANGE: `actionContext` placeholder removed**
+
+The legacy `actionContext` placeholder name has been removed. It was an early-stage alias for `flowContext` that has been redundant for several releases.
+
+**Migration:** find-and-replace `actionContext.` → `flowContext.` across YAML configs:
+
+```yaml
+# Before
+- step: HUB_COMPLETION
+  instruction: 'Translate: {actionContext.text}'
+
+# After
+- step: HUB_COMPLETION
+  instruction: 'Translate: {flowContext.text}'
+```
+
+Both single-brace (`{actionContext.X}`) and double-brace (`{{ actionContext.X }}`) forms are affected. Configs using the old name will silently stop resolving:
+- Single-brace: the placeholder is left as a literal string in the output.
+- Double-brace: the expression returns `undefined` (or, in interpolated context, an empty string).
+
+`actionContext` was removed; `flowContext` is the only supported name, so the replacement is mechanical and safe.
+
+**🐛 Bug Fixes**
+
+- **`BLOCKS` variables in every step** — `{{ global.* }}`, `{{ section.* }}`, `{{ local.* }}` and `{{ imports.* }}` rendered empty in many steps, including `SHOW_NOTIFICATION`, `REST`, `MONITOR_*`, DeepL, Hub MCP, EDAPI, Stability and image generation, as well as LLM prompts, messages, attachments and options. They now resolve everywhere, including in `FORM`.
+- **Gemini tool calls with streaming** — streamed tool calls dropped Gemini's `thought_signature`, so Vertex rejected the follow-up request with HTTP 400. Multi-turn tool calling with streaming now works with Gemini models.
+- **`markSegments` marks every occurrence** — a repeated sentence or name is highlighted everywhere, not only the first time. Marks after an ellipsis (`…`) are no longer shifted two characters to the right.
+- **Prime: highlights land on the right text** — in stories with struck-out (hidden) text, cut marks and `TAG_PURE_TEXT` tags could land up to ~100 characters off. Affects `APPLY_TEXT_CUTS` review, `APPLY_TEXT_EDITS`, `markSegments` and `TAG_PURE_TEXT`.
+- **Flow Monitor width** — an empty `defaultWidth:` / `defaultHeight:` in YAML no longer discards the inherited size; the panel no longer jumps at 768px while resizing.
+- **Maximized monitor scrolls** — long content in the maximized compact panel scrolls instead of being cut off.
+- **Elapsed time** — no more `-1:-1` on the first render.
+- **Pending prompts** — a failed run removes its open prompts; the voice bar stays reachable when the monitor is minimized to the pill.
+- **Proofreading sample** — tighter instructions; each correction is a single `replace` edit.
 
 ### 1.2.0 - April 23, 2026
 
@@ -1346,6 +1639,34 @@ New steps for image processing:
 ---
 
 ## Migration Notes
+
+### Upgrading to 1.3.0
+
+**⚠️ Whole-string `{{ … }}` returns native values (Action Required if you wrote workarounds)**
+
+- Drop redundant `convertTo: "number"` from SET steps (still works in 1.3.x; will be removed later).
+- Drop the SET-alias workaround for `MONITOR_TABLE` / `MONITOR_KEYVALUE` / similar steps. Pass `'{{ flowContext.object.findings }}'` directly.
+- Audit conditions that compared `{{ flowContext.x }}` to a string literal — they may now compare a native value (number/boolean) to a string and silently fail.
+- Audit `IF` / `WHILE` conditions written as `condition: '{{ flowContext.x }}'`. Truthy/falsy is now native JS: `0`, `NaN` are falsy; `[]` is truthy. Use `{{ flowContext.count > 0 }}` for numeric "is set" checks and `{{ flowContext.items.length > 0 }}` for array emptiness.
+
+**⚠️ Malformed Nunjucks templates now throw (Action Required only if you relied on silent degradation)**
+
+- Render errors in interpolated strings (e.g. `'prefix {{ broken | nonexistent_filter }} suffix'`) used to log via `console.warn` and return the unrendered template. They now throw.
+- `IF` / `WHILE` conditions are unaffected because `resolveToBoolean` already catches and returns `false`.
+- Direct callers of `VarResolver.resolve` should fix the broken expression rather than re-introduce the swallow.
+
+**⚠️ `actionContext` placeholder removed (Action Required)**
+
+- Find-and-replace `actionContext.` → `flowContext.` across all YAML configs.
+- Affects both `{actionContext.X}` and `{{ actionContext.X }}` forms.
+- The two were exact synonyms; replacement is mechanical and safe.
+
+**⚠️ ProActions Hub legacy `targets` deprecated (Action Required for Hub operators)**
+
+- Add an `aiTargets` entry for each legacy `targets` entry, **keeping the same `id`** — `aiTargets` take priority on an id collision, so flows and clients keep working unchanged.
+- ProActions YAML needs no change: `SERVICES.*.target:` and per-step `target:` values still match the same id.
+- Remove the legacy entries once each migrated target is verified; the legacy AI gateway is then no longer started and `/ready` reports its `ai_gateway` check as `skipped`.
+- See the [Hub migration guide](./hub/config/ai-link-migration.md) for per-provider field mappings (OpenAI, AWS Bedrock, Anthropic, Google Gemini / Vertex AI).
 
 ### Upgrading to 1.1.0
 

@@ -6,7 +6,7 @@ sidebar_position: 1
 
 Hub-compatible transcription step (delegates to hub service). Writes transcription text and optional segments list.
 
-:::info Documentation Inheritance
+:::info[Documentation Inheritance]
 Documentation partly inherited from `OPENAI_TRANSCRIPTION`.
 :::
 
@@ -17,6 +17,14 @@ Documentation partly inherited from `OPENAI_TRANSCRIPTION`.
 - **Applications:** all
 - **Scope:** all
 - **Default Service:** HUB
+
+## When to Use
+
+Use **HUB_TRANSCRIPTION** when an audio file or Blob must be transcribed through ProActions Hub.
+
+## Data Flow
+
+Reads `file` or its configured input name. Writes transcription to `text` and segment text to `list` or configured output names.
 
 ## Config Options
 | Name | Description | Default | Required | Resolved | Constraints | Conditional Rules |

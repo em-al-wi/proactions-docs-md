@@ -13,6 +13,14 @@ Calls a reusable flow by legacy template name (`name`) or scoped reference (`ref
 - **Applications:** all
 - **Scope:** all
 
+## When to Use
+
+Use **CALL_TEMPLATE** to reuse a named or scoped template flow without duplicating its steps.
+
+## Data Flow
+
+Reads the resolved template name or reference. Writes all outputs produced by the called template into flow context.
+
 ## Config Options
 | Name | Description | Default | Required | Resolved | Constraints | Conditional Rules |
 |---|---|:---:|:---:|:---:|---|---|
@@ -67,7 +75,7 @@ Use explicit scoped refs for reusable flows in BLOCKS/imports namespaces.
 
 ## Common Pitfalls
 
-:::warning Expecting END_IF or BREAK to stop the parent workflow
+:::warning[Expecting END_IF or BREAK to stop the parent workflow]
 
 **Why:** Templates execute in an isolated flow control context. Flow control steps inside a template only affect the template itself.
 

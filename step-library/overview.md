@@ -75,6 +75,10 @@ Browse steps by category:
 ### Editor
 
 
+- **[APPLY_TEXT_CUTS](./steps/APPLY_TEXT_CUTS.md)** - Cuts a story to length from LLM cut candidates: every candidate is measured, alternatives and nested removals are detected, and the cuts needed for the target are preselected. In review mode the Flow Monitor shows a cut panel with a live meter and editor highlights, and writes the chosen cuts in one validated batch.
+
+- **[APPLY_TEXT_EDITS](./steps/APPLY_TEXT_EDITS.md)** - Applies LLM edits to the story through the story-block engine: text and inline formatting inside a block, whole-block rewrites, comments, and structural operations (insert, delete, split, merge, move, retype). Hidden markup — links, captions, embedded objects, editor placeholders — is preserved. Invalid edits change nothing and are reported with a hint.
+
 - **[CLEAR_SELECTION](./steps/CLEAR_SELECTION.md)** - Clears the current text selection and optionally repositions the cursor to the start or end of the selection. Available in Swing editor context only.
 
 - **[CLEAR_TAGS](./steps/CLEAR_TAGS.md)** - Removes all occurrences of the specified tags from the document or report while preserving their text content. This is useful for cleaning up temporary markup or removing specific tag types.
@@ -82,6 +86,8 @@ Browse steps by category:
 - **[CLOSE_DOCUMENT](./steps/CLOSE_DOCUMENT.md)** - Closes the current document without saving.
 
 - **[GET_PURE_TEXT](./steps/GET_PURE_TEXT.md)** - Retrieves the full pure text content from the current document and sets it as output.
+
+- **[GET_STORY_BLOCKS](./steps/GET_STORY_BLOCKS.md)** - Reads the document as numbered, role-labelled text blocks for whole-document LLM use cases (proofreading, spell checking, style fixes). Inline formatting such as \<b> is shown, all other markup is hidden and protected. Feed the output to an LLM and apply its answer with APPLY_TEXT_EDITS.
 
 - **[GET_TEXT_CONTENT](./steps/GET_TEXT_CONTENT.md)** - Retrieves text content from the document or a specific location and sets it as output.
 
@@ -134,13 +140,15 @@ Prime: Supports paths, UUIDs, and LOIDs (auto-formatted). Options insertionType,
 
 - **[HUB_TRANSCRIPTION](./steps/HUB_TRANSCRIPTION.md)** - Hub-compatible transcription step (delegates to hub service). Writes transcription text and optional segments list.
 
+- **[HUB_VOICE_AGENT](./steps/HUB_VOICE_AGENT.md)** - Full-duplex voice session routed through ProActions Hub (WebSocket only — a proxy cannot relay WebRTC media). Same capabilities as OPENAI_VOICE_AGENT but uses Hub for centralized API key management and request routing.
+
 - **[OPENAI_ASSISTANT](./steps/OPENAI_ASSISTANT.md)** - Create or reuse an OpenAI assistant. If cfg.assistantId is provided the assistant will be retrieved; otherwise a new assistant is created. The created or retrieved assistant is written to the flow context.
 
 - **[OPENAI_COMPLETION](./steps/OPENAI_COMPLETION.md)** - Chat/completion step that calls OpenAI (or Hub/Azure variants). Supports messages, images, audio, attachments, tools (functions), structured outputs (json_schema/json_object/list), reasoning and audio output. Many step-level configuration options are supported via cfg.*.
 
 - **[OPENAI_DELETE_THREAD](./steps/OPENAI_DELETE_THREAD.md)** - Delete a thread using its id. Provide the thread object or id via inputs.
 
-- **[OPENAI_IMAGE_GENERATION](./steps/OPENAI_IMAGE_GENERATION.md)** - Generate images using OpenAI image models (DALL·E and GPT-Image-1). Supports model, size, quality, count (n), response_format and other parameters. The generated images are stored in the configured output key or default `imageList`.
+- **[OPENAI_IMAGE_GENERATION](./steps/OPENAI_IMAGE_GENERATION.md)** - Generate images using OpenAI GPT Image models (default gpt-image-2.5-sunburst). Supports model, size, quality, count (n), output_format and background. The generated images are stored in the configured output key or default `imageList`.
 
 - **[OPENAI_SPEECH](./steps/OPENAI_SPEECH.md)** - Generate speech audio using the OpenAI Speech API (or corresponding Hub/Azure variants). Reads text from the default text input and returns an audio blob.
 
@@ -151,6 +159,8 @@ Prime: Supports paths, UUIDs, and LOIDs (auto-formatted). Options insertionType,
 - **[OPENAI_THREAD_MESSAGE](./steps/OPENAI_THREAD_MESSAGE.md)** - Send a message to a thread/assistant. The assistant and thread inputs are required. The message can be provided via cfg.instruction or via default text input. The assistant response text is stored in the default text output.
 
 - **[OPENAI_TRANSCRIPTION](./steps/OPENAI_TRANSCRIPTION.md)** - Transcribe audio using OpenAI (or Azure/Hub variants). Reads an audio file/blob from inputs and writes the transcription text and optional segment list.
+
+- **[OPENAI_VOICE_AGENT](./steps/OPENAI_VOICE_AGENT.md)** - Full-duplex voice session using the OpenAI Realtime API over WebRTC (default, with automatic WebSocket fallback). Captures microphone input, streams to the model, plays back the spoken response, and accumulates a conversation transcript. Supports tool calls and structured results.
 
 - **[STABILITY_AI_OUTPAINT](./steps/STABILITY_AI_OUTPAINT.md)** - Outpaint an image region using StabilityAI. Supports coordinates (left,right,up,down) to define the outpainting area.
 
@@ -212,7 +222,7 @@ Prime: Supports paths, UUIDs, and LOIDs (auto-formatted). Options insertionType,
 
 - **[MONITOR_TABLE](./steps/MONITOR_TABLE.md)** - Display tabular structured data in the Flow Monitor.
 
-- **[PLAY_AUDIO](./steps/PLAY_AUDIO.md)** - Plays audio in a lightweight floating player. Audio source can be provided as a data URL, http(s) URL, or raw base64 via `cfg.in` or via the default text input. The step mounts a closed Shadow DOM audio player and resolves when the player is closed by the user.
+- **[PLAY_AUDIO](./steps/PLAY_AUDIO.md)** - Plays audio in a lightweight floating player. Audio source can be provided as a data URL, http(s) URL, raw base64 or a Blob (e.g. `in: '{{ flowContext.blob }}'` after HUB_SPEECH) via `cfg.in`, or via the default text input. The step mounts a closed Shadow DOM audio player and resolves when the player is closed by the user.
 
 - **[PROMPT](./steps/PROMPT.md)** - Shows a simple prompt to the user and stores the entered text into the default text output.
 

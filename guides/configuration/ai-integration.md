@@ -12,6 +12,8 @@ ProActions provides three completion step types that share the same underlying i
 
 All three steps support the same features and configuration options, differing only in their default service names.
 
+For live, spoken conversations instead of single-turn completions, see the [Voice Agents guide](./voice-agents.md) covering `OPENAI_VOICE_AGENT` / `HUB_VOICE_AGENT` — they share the tool calling, skills, `when:` gating, and `config:` mechanics described below.
+
 ## Basic Usage
 
 ### Simple Text Completion
@@ -58,7 +60,7 @@ Both `behavior` and `instruction` support template variables:
 
 | Option  | Type   | Description                                     |
 | ------- | ------ | ----------------------------------------------- |
-| `model` | string | Model ID to use (e.g., `gpt-4o`, `gpt-4-turbo`) |
+| `model` | string | Model ID to use (e.g., `gpt-6.1-sol`, `gpt-6-luna`) |
 
 For Azure deployments, the `deploymentId` from the service configuration is used instead.
 
@@ -436,6 +438,120 @@ builtinTools:
         class: 'fact-check'
 ```
 
+### Conditional Tool Exposure (`when`)
+
+Every tool the model sees costs context tokens and competes for its attention. Use the optional `when` condition to expose a tool only when it is relevant — gated entries never enter the model's tool list.
+
+`when` accepts a template expression or a boolean and is supported on:
+
+- `builtinTools` object entries (`class`, `alias`, and `mcp` forms)
+- user-defined `tools` descriptors
+
+```yaml
+- step: HUB_COMPLETION
+  instruction: 'Help the user edit the article.'
+  builtinTools:
+    # Only offer selection-based tools when text is actually selected
+    - class: ContentTools
+      only: [getSelectedText, replaceTextAtCursor]
+      when: '{{ client.isTextSelected() }}'
+
+    # Editing tools disappear entirely in read-only mode
+    - alias: setHeadline
+      target: replaceTextAtXpath
+      args:
+        xpath: '/doc/story/grouphead/headline/p'
+      when: '{{ not client.isReadonly() }}'
+  tools:
+    # Custom tools can be gated by flow state
+    - name: applyReviewFix
+      description: 'Apply a fix suggested by the review step'
+      when: '{{ flowContext.reviewFindings }}'
+      steps:
+        - step: SCRIPTING
+          script: '/* ... */'
+```
+
+**Evaluation semantics:**
+
+- Conditions are evaluated **once**, when the request is built — for `OPENAI_VOICE_AGENT` / `HUB_VOICE_AGENT` this happens once at session start, and the result holds for the whole voice session.
+- Entries without `when` are always active; alias templates (`aliasTemplate`) are never filtered — gate the aliases that extend them instead.
+- A gated builtin alias is also removed from the executor configuration, so it cannot be invoked even if the model guesses its name. Gated user-defined `tools` are gated at advertisement time — the model cannot call tools that are not in its tool list, but their definition remains part of the flow configuration.
+- Evaluation is **fail-closed**: if the expression cannot be resolved, a warning is logged and the entry stays hidden — a broken condition never accidentally exposes a gated tool.
+
+`when` gates by editor and flow state at build time. When you need the *model* to pull in tools based on the conversation instead, combine it with dynamic discovery (next section).
+
+### Configuring Built-in Tools (`config`)
+
+Built-in tool providers can declare configuration options; a `builtinTools` class entry sets them via a `config:` block. Validation is deliberately soft — unknown keys and type mismatches produce a warning but never fail the flow.
+
+Config values (and alias `args`) support template expressions, resolved **once** when the request — or voice session — is built. Expressions can reference `flowContext`, `client.*` methods, and `global`/`imports` block constants, so environment-specific facts like xpaths live in one module per deployment instead of being repeated per flow:
+
+```yaml
+- step: OPENAI_VOICE_AGENT
+  behavior: '<persona + conversation protocol>'
+  builtinTools:
+    - class: StoryEditor
+      only: [readStory, searchAndReplaceText, appendParagraph, getField, setField]
+      when: '{{ not client.isReadonly() }}'
+      config:
+        bodyXpath: '{{ imports.env.doc.body }}'
+        allowedElements: [p, h2, h3, ul, li, b, i, u]
+        fields:
+          headline: '{{ imports.env.doc.headline }}'
+          summary: '{{ imports.env.doc.summary }}'
+```
+
+Config values are never part of the tool schemas the model sees and cannot be set or overridden by tool calls. The available options per provider are listed in the [Built-in AI Tools Reference](./builtin-ai-tools.md).
+
+#### Safe Editing Tools (`searchAndReplaceText` / `appendParagraph`)
+
+The **StoryEditor** provider is the curated task-level surface for editorial agents — it also offers `readStory`, `readSelection`, `readCurrentParagraph`, `replaceCurrentParagraph`, and `markSegments`/`clearMarks` with editorial defaults baked in (ContentTools and HighlightTools remain the stable primitive layer underneath). Its hardened editing builtins mean flows no longer need custom scripts for safe content changes:
+
+- **`searchAndReplaceText(search, replace)`** — the preferred way to change article text. Replaces the first exact occurrence inside `bodyXpath`. The replacement fragment must be well-formed, use only `allowedElements`, and contain no attributes or processing instructions; the **whole updated document** is re-validated before writing, so an edit that would break the XML is rejected with a corrective hint and the document stays untouched. Structural searches are supported only when `search` is a complete well-formed XML fragment; partial tags, attributes, and matches across markup boundaries return `search_matches_markup` without writing. Bare ampersands in the replacement are escaped automatically. An empty `replace` deletes the found text.
+- **`appendParagraph(text)`** — appends a paragraph at `appendXpath`, allowing the configured `inlineElements` (default `<b>`, `<i>`, `<u>`). Invalid markup is stripped automatically and reported via `note: 'invalid_markup_stripped'` — the session keeps moving instead of retrying on formatting errors.
+
+Both return structured results (`{ found, success, error?, hint? }`) that the model can react to; rejections are normal tool results, not execution errors, so they do not trigger `toolErrorBehavior` tracking.
+
+#### Semantic Field Tools (`getField` / `setField`)
+
+A configured `fields` map (field name → xpath) generates two enum-constrained tools, replacing per-field alias sets like getHeadline/setHeadline/getSummary/setSummary:
+
+- The `name` parameter schema enumerates exactly the configured field names, and the tool descriptions list them — discoverable and typo-proof for the model.
+- Without configured `fields`, both tools are removed entirely (even when listed in `only:`).
+- Reads and writes are text-level (`getTextAtXpath` / `replaceTextAtXpath`) — no XML risk.
+- An unconfigured field name returns `{ error: 'unknown_field', hint: 'Available fields: …' }` so the model self-corrects.
+
+#### Migrating from flow-level scripts and aliases
+
+Before — per-flow boilerplate:
+
+```yaml
+builtinTools:
+  - alias: getHeadline
+    target: getTextAtXpath
+    args: { xpath: '/doc/story/grouphead/headline/p' }
+  - alias: setHeadline
+    target: replaceTextAtXpath
+    args: { xpath: '/doc/story/grouphead/headline/p' }
+tools:
+  - name: search_and_replace
+    description: '...'
+    script: |
+      # ~60 lines of XML validation and replacement logic
+```
+
+After — platform tools plus configuration:
+
+```yaml
+builtinTools:
+  - class: StoryEditor
+    only: [readStory, searchAndReplaceText, getField, setField]
+    config:
+      fields:
+        headline: '/doc/story/grouphead/headline/p'
+```
+
 ### Dynamic Built-in Tool Discovery
 
 Use `autoDiscoverTools: true` when you want the model to discover and activate built-in tool providers on demand.
@@ -655,7 +771,10 @@ builtinTools:
 
 #### Return Value Handling
 
-All user interaction tools return JSON strings. Parse them in workflows:
+All user interaction tools return JSON strings. `flowContext.text` holds the model's own final
+reply, not a tool's raw return value — to read what a tool actually returned, configure an
+`outputs` mapping (or read `flowContext.tool_results`, an array of `{ name, result }` entries) and
+parse from there:
 
 ```yaml
 - step: HUB_COMPLETION
@@ -671,11 +790,13 @@ All user interaction tools return JSON strings. Parse them in workflows:
             label: "Low"
 
 # AI calls: choose_priority("Select priority")
-# Returns: '{"answerId":"high","answerLabel":"High"}'
+# Tool returns: '{"answerId":"high","answerLabel":"High"}'
+# Stored in flowContext.tool_results as [{ name: "choose_priority", result: '{"answerId":"high",...}' }]
 
 - step: SCRIPTING
   script: |
-    const result = JSON.parse(flowContext.text);
+    const toolResult = flowContext.tool_results?.find(r => r.name === 'choose_priority');
+    const result = JSON.parse(toolResult.result);
     flowContext.priority = result.answerId;
 ```
 
@@ -811,12 +932,12 @@ When a tool fails:
 Request audio responses from the model:
 
 ```yaml
-- step: HUB_COMPLETION
+- step: OPENAI_COMPLETION
   instruction: 'Explain quantum computing in simple terms'
   outputAudio:
     voice: 'alloy' # alloy, echo, fable, onyx, nova, shimmer
     format: 'mp3' # mp3, opus, aac, flac, wav, pcm
-  model: 'gpt-4o-audio-preview'
+  model: 'gpt-audio-1.5'
 ```
 
 Outputs:
@@ -824,33 +945,37 @@ Outputs:
 - `flowContext.audio` - Audio data URL
 - `flowContext.audio_transcript` - Text transcript (if provided)
 
-### Combined Text and Audio Output
+:::note[Hub targets]
+`outputAudio` needs a model that returns audio from Chat Completions. Through the Hub this works only with a legacy target: `aiTargets` drop `modalities` and `audio`. On `aiTargets`, generate the text with `HUB_COMPLETION` and voice it with `HUB_SPEECH`, as below.
+:::
+
+### Spoken Image Description
 
 ```yaml
 - step: HUB_COMPLETION
-  behavior: 'Create an audio description of the image'
+  behavior: 'Describe the image for a listener in three sentences.'
   instruction: '{{ flowContext.text }}'
   image: '{{ flowContext.blob }}'
-  outputAudio:
-    voice: alloy
-    format: mp3
-  model: gpt-4o-mini-audio-preview-2024-12-17
+  model: gpt-6-luna
+
+- step: HUB_SPEECH
+  model: gpt-4o-mini-tts
+  voice: alloy
 
 - step: PLAY_AUDIO
-  in: '{{ flowContext.audio }}'
+  in: '{{ flowContext.blob }}'
 ```
 
 ## Reasoning Models
 
-For models that support reasoning (e.g., o1, o3):
+For models that support reasoning (e.g., GPT-6 Astra, GPT-6.1 Sol):
 
 ```yaml
 - step: HUB_COMPLETION
   instruction: 'Solve this complex problem: ...'
   options:
-    reasoning:
-      effort: 'low' # Model-specific reasoning configuration
-  model: 'o1'
+    reasoning_effort: 'low' # none | minimal | low | medium | high | xhigh | max (model-dependent)
+  model: 'gpt-6-astra'
 ```
 
 The reasoning output (if provided) is available in `flowContext.reasoning`.
@@ -1017,6 +1142,24 @@ Quotes require attribution in the same paragraph.
 
 Multiple skills are injected in the order listed and concatenated before the `behavior` system prompt.
 
+### Conditional Skill Loading (`when`)
+
+Skill entries can also be objects with an optional `when` condition (template expression or boolean). A gated-off skill is never fetched from the server — its instructions stay out of the system prompt and its references are not exposed:
+
+```yaml
+- step: HUB_COMPLETION
+  behavior: 'You are a senior editor.'
+  instruction: 'Review the article: {textContent}'
+  skills:
+    - editorial-style # plain string — always loaded
+    - name: print-layout-rules
+      when: '{{ flowContext.channel == "print" }}'
+    - name: xml-repair-playbook
+      when: '{{ flowContext.expertMode }}'
+```
+
+Conditions are evaluated once when the request is built (for voice agents: once at session start) and follow the same rules as [conditional tool exposure](#conditional-tool-exposure-when): missing `when` means always loaded, and unresolvable expressions log a warning and resolve to false.
+
 ### Reference Documents
 
 Skills can include reference documents (style sheets, glossaries, source lists, etc.) stored in a `references/` subdirectory. When at least one skill is loaded, ProActions automatically exposes a `read_skill_reference` tool to the AI:
@@ -1118,15 +1261,15 @@ OPENAI_COMPLETION:
   type: completion
   apiKey: sk-...
   endpoint: 'https://api.openai.com/v1'
-  model: gpt-4o
+  model: gpt-6.1-sol
   options:
-    temperature: 0.7
+    reasoning_effort: low
 
 AZURE_OPENAI_COMPLETION:
   type: completion
   endpoint: 'https://your-resource.openai.azure.com'
   apiKey: '...'
-  deploymentId: 'gpt-4o'
+  deploymentId: 'gpt-6.1-sol'
   apiVersion: '2024-02-15-preview'
 ```
 
@@ -1211,25 +1354,21 @@ AZURE_OPENAI_COMPLETION:
     Include all visible elements, text, context, and meaning.
   image: '{{ flowContext.blob }}'
 
-- step: HUB_COMPLETION
-  behavior: 'Create an audio version of this description.'
-  instruction: '{{ flowContext.text }}'
-  outputAudio:
-    voice: alloy
-    format: mp3
-  model: gpt-4o-mini-audio-preview-2024-12-17
+- step: HUB_SPEECH
+  model: gpt-4o-mini-tts
+  voice: alloy
 
 - step: PLAY_AUDIO
-  in: '{{ flowContext.audio }}'
+  in: '{{ flowContext.blob }}'
 ```
 
 ## Best Practices
 
 ### 1. Use Appropriate Models
 
-- Use smaller/faster models (`gpt-4o-mini`) for simple tasks
-- Use larger models (`gpt-4o`, `gpt-4-turbo`) for complex reasoning
-- Use specialized models for audio (`gpt-4o-audio-preview`) or vision tasks
+- Use smaller/faster models (`gpt-6-luna`) for simple tasks
+- Use larger models (`gpt-6.1-sol`, `gpt-6-astra`) for complex reasoning
+- Use specialized models for audio (`gpt-audio-1.5`) or vision tasks
 
 ### 2. Optimize Prompts
 
@@ -1244,7 +1383,7 @@ Always wrap completion calls in error handling:
 
 ```yaml
 - step: TRY
-  steps:
+  try:
     - step: HUB_COMPLETION
       instruction: '...'
   catch:
@@ -1352,6 +1491,8 @@ Consider implementing content filters for user-facing applications:
 
 ## Further Reading
 
+- [Voice Agents Guide](./voice-agents.md)
+- [Built-in AI Tools Reference](./builtin-ai-tools.md)
 - [Service Configuration Guide](./service-configuration.md)
 - [Workflow Design Best Practices](./workflow-design.md)
 - [Template Variables and Expressions](../howto/use-nunjucks-templates.md)

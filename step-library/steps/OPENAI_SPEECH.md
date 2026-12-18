@@ -14,10 +14,18 @@ Generate speech audio using the OpenAI Speech API (or corresponding Hub/Azure va
 - **Scope:** all
 - **Default Service:** OPENAI_SPEECH
 
+## When to Use
+
+Use **OPENAI_SPEECH** when flow text must be converted to speech through an OpenAI-compatible service.
+
+## Data Flow
+
+Reads `text` or its configured input name. Writes generated audio to `blob` or its configured output name.
+
 ## Config Options
 | Name | Description | Default | Required | Resolved | Constraints | Conditional Rules |
 |---|---|:---:|:---:|:---:|---|---|
-| `model` | Model id to use for TTS (e.g. tts-1) | None |false| false |None|None|
+| `model` | Model id to use for TTS (e.g. gpt-4o-mini-tts) | None |false| false |None|None|
 | `voice` | Voice id to use for synthesis | None |false| false |None|None|
 | `response_format` | Response audio format (e.g. mp3, wav, pcm) | None |false| false |None|None|
 | `speed` | Playback speed multiplier (e.g. 1.0) | None |false| false |None|None|
@@ -38,7 +46,7 @@ Generate speech audio using the OpenAI Speech API (or corresponding Hub/Azure va
 ### Synthesize simple text to MP3
 ```yaml
 - step: OPENAI_SPEECH
-  model: "tts-1"
+  model: "gpt-4o-mini-tts"
   voice: "alloy"
   response_format: "mp3"
 ```

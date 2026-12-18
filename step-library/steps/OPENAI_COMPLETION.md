@@ -24,7 +24,7 @@ Use **OPENAI_COMPLETION** when you need to leverage OpenAI models for text gener
 - You want to analyze or extract structured information from text
 - You need JSON/structured output from natural language input
 - You want to use function/tool calling capabilities
-- You need to process images with vision models (gpt-4-vision, gpt-4o)
+- You need to process images with vision models (gpt-6-luna, gpt-6.1-sol)
 - You need to process or generate audio (with supported models)
 
 **Don't use OPENAI_COMPLETION when:**
@@ -91,7 +91,7 @@ Use **OPENAI_COMPLETION** when you need to leverage OpenAI models for text gener
 | `instruction` | The user prompt to send to the LLM (supports templates) | None |false| true |None|None|
 | `behavior` | The system prompt to send to the LLM (supports templates) | None |false| false |None|None|
 | `options` | Additional request options object (temperature, n, top_p, model, etc.) | None |false| false |None|None|
-| `response_format` | Structured response format. Can be a string ("json_object" or "list") or an object with json_schema definition | None |false| false |None|None|
+| `response_format` | Structured response format. Can be a string ("json_object", "list", "text_edits" or "text_cuts") or an object with json_schema definition | None |false| false |None|None|
 | `outputAudio` | Configuration object to request audio output (voice/format) | None |false| false |None|None|
 | `toolChoice` | Optional tool selection policy (mapped to tool_choice in the model request) | None |false| false |None|None|
 | `parallelToolCalls` | Allow model/providers to emit multiple tool calls in one assistant turn (mapped to parallel_tool_calls) | None |false| false |None|None|
@@ -99,7 +99,7 @@ Use **OPENAI_COMPLETION** when you need to leverage OpenAI models for text gener
 | `afterToolResultToolChoice` | Behavior after a tool result (none\|auto) | None |false| false |None|None|
 | `toolErrorBehavior` | How to handle tool execution errors: "retry" allows LLM to retry failed tools (default), "fail" stops the flow immediately on any tool error, "once" prevents retrying the same tool after it fails once | None |false| false |None|None|
 | `functionErrorBehavior` | How to handle function execution errors (deprecated, use toolErrorBehavior instead) | None |false| false |None|None|
-| `tools` | Array of tool/function descriptors for tool calling. Each descriptor can define template, steps, script, or scriptRef. | None |false| false |None|None|
+| `tools` | Array of tool/function descriptors for tool calling. Each descriptor can define template, steps, script, or scriptRef. An optional `when` condition (template expression or boolean, evaluated once per request) gates whether the tool is exposed to the model. | None |false| false |None|None|
 | `functions` | Array of function descriptors for tool calling (deprecated, use tools instead). Supports template, steps, script, or scriptRef. | None |false| false |None|None|
 | `toolsReuseContext` | Whether to reuse full flowContext when executing tool templates | None |false| false |None|None|
 | `functionsReuseContext` | Whether to reuse full flowContext when executing function templates (deprecated, use toolsReuseContext instead) | None |false| false |None|None|
@@ -113,16 +113,13 @@ Use **OPENAI_COMPLETION** when you need to leverage OpenAI models for text gener
 | `imageDetail` | Image detail level for image inputs (low, high, auto) | auto |false| false |None|None|
 | `audioFormat` | Audio format for audio inputs (e.g., wav, mp3) | None |false| false |None|None|
 | `attachments` | Array of generic attachments (images, audio, text) to include in the user message | None |false| false |None|None|
-| `autoDiscoverTools` | 'Enable dynamic tool discovery. When true, the agent can discover and activate tool providers on demand ' +
-    'via listAvailableTools and activateTools meta-tools, instead of requiring all tools to be listed explicitly. ' +
-    'Can be combined with builtinTools for aliases, MCP tools, and explicit provider configurations.' | false |false| false |None|None|
-| `builtinTools` | List of built-in tool classes to enable for the AI model | None |false| false |None|None|
+| `autoDiscoverTools` | Enable dynamic tool discovery. When true, the agent can discover and activate tool providers on demand via listAvailableTools and activateTools meta-tools, instead of requiring all tools to be listed explicitly. Can be combined with builtinTools for aliases, MCP tools, and explicit provider configurations. | false |false| false |None|None|
+| `builtinTools` | List of built-in tool classes to enable for the AI model. Object entries support an optional `when` condition (template expression or boolean, evaluated once per request) that gates whether the tools are exposed to the model. | None |false| false |None|None|
 | `toolGuidance` | Optional tool schema guidance (e.g., addTableFeedback columns or addMetricsFeedback metric keys and ranges) | None |false| false |None|None|
 | `toolStrict` | Enable strict tool argument validation (reject missing/extra arguments) | false |false| false |None|None|
 | `stream` | Enable streaming mode for incremental response delivery. When enabled, tokens are delivered as they are generated rather than waiting for the full response. Streaming is automatically disabled for incompatible configurations (json_schema, list, audio output). Defaults to false. | false |false| false |None|None|
 | `feedback` | Show streaming response in the Flow Execution Monitor. Defaults to true when stream is enabled. Set to false to use streaming for performance (faster time-to-first-token) without monitor visualization. | None |false| false |None|None|
-| `skills` | 'List of skill names to load. Skills provide system instructions and reference documents. ' +
-    'Each skill is loaded from `/SysConfig/ProActions/Skills/<skillName>/SKILL.md`.' | None |false| false |None|None|
+| `skills` | List of skill names to load. Skills provide system instructions and reference documents. Each skill is loaded from `/SysConfig/ProActions/Skills/<skillName>/SKILL.md`. Entries can also be objects `{ name, when }` where `when` (template expression or boolean, evaluated once per request) gates whether the skill is loaded. | None |false| false |None|None|
 
 ## Outputs
 | Type | Description | Optional |
@@ -229,21 +226,21 @@ Use **OPENAI_COMPLETION** when you need to leverage OpenAI models for text gener
 
 ## Common Pitfalls
 
-:::warning Don't use high temperature for factual or structured output tasks
+:::warning[Don't use high temperature for factual or structured output tasks]
 
 **Why:** High temperature (> 0.7) increases randomness, which can produce creative but inaccurate or inconsistent responses, especially problematic for JSON output or factual extraction
 
 **Solution:** Use temperature 0.0-0.3 for factual tasks, summaries, structured output, or data extraction. Use 0.7-1.0 only for creative writing, brainstorming, or varied responses.
 :::
 
-:::warning Don't forget to handle API failures and empty responses
+:::warning[Don't forget to handle API failures and empty responses]
 
 **Why:** API calls can fail due to rate limits, network issues, invalid API keys, or service outages. Empty responses can break subsequent steps that expect data.
 
 **Solution:** Wrap OPENAI_COMPLETION in TRY block for error handling, and validate output exists before using it in subsequent steps.
 :::
 
-:::warning Don't include sensitive or confidential data in prompts without data processing agreement
+:::warning[Don't include sensitive or confidential data in prompts without data processing agreement]
 
 **Why:** Data sent to OpenAI's API may be stored and potentially used for model training unless you have a specific data processing agreement.
 
@@ -254,13 +251,13 @@ Use **OPENAI_COMPLETION** when you need to leverage OpenAI models for text gener
 
 
 **API Call Timing:**
-- Simple completions (< 1k tokens): 1-3 seconds
+- Simple completions (\< 1k tokens): 1-3 seconds
 - Large context (10k+ tokens): 3-10 seconds
 - Function calling: +1-2 seconds per tool call iteration
 - Vision (image analysis): +2-5 seconds depending on image size
 
 **Cost Optimization:**
-- Use cheaper models (gpt-3.5-turbo, gpt-4o-mini) for simple tasks
+- Use cheaper models (gpt-6-luna) for simple tasks
 - Set \`max_tokens\` in options to prevent unexpectedly long (expensive) responses
 - Cache results when processing identical content multiple times
 - Use \`response_format\` for structured output instead of parsing free-form text
