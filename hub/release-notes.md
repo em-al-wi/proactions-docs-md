@@ -4,7 +4,7 @@ title: ProActions Hub Release Notes
 sidebar_label: Hub Release Notes
 ---
 
-### 1.3.0 - (unreleased)
+### 1.3.0 - 18/12/2026
 
 :::warning[Legacy AI-Link `targets` are deprecated — action required]
 Provider entries declared under `targets:` (served by the legacy AI gateway) are deprecated and will be removed in a future release. They keep working in 1.3.x, but every request served by one now logs a deprecation warning naming its id. Migrate them to `aiTargets`; the [migration guide](./config/ai-link-migration.md) covers OpenAI, AWS Bedrock, Anthropic, and Google (both the Gemini API and Vertex AI), plus load balancing, failover and guardrail hooks.
